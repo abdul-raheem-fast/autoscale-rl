@@ -1,0 +1,54 @@
+groups:
+  - name: autoscale-rl-service
+    rules:
+      - alert: ApiHighErrorRate
+        expr: >
+          sum(rate(autoscale_http_requests_total{status=~"5.."}[5m]))
+          /
+          clamp_min(sum(rate(autoscale_http_requests_total[5m])), 0.001) > 0.05
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "AutoScale-RL API error rate above 5%"
+          description: "5xx responses exceed 5% of traffic for 5 minutes."
+
+      - alert: ApiHighLatencyP95
+        expr: >
+          histogram_quantile(0.95,
+            sum(rate(autoscale_http_request_latency_seconds_bucket[5m])) by (le)) > 0.5
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "AutoScale-RL API p95 latency above 500 ms"
+          description: "Policy decisions are slower than the serving budget."
+
+      - alert: ModelNotLoaded
+        expr: autoscale_model_loaded == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "AutoScale-RL policy checkpoint not loaded"
+          description: "The API is up but cannot serve /predict (check registry / dvc pull)."
+
+      - alert: ModelDriftDetected
+        expr: autoscale_drift_detected == 1
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Input drift detected on serving traffic"
+          description: >
+            PSI/KS drift flagged for the rolling serving window. Trigger the
+            retraining pipeline via POST /retrain (or the GitHub retrain workflow).
+
+      - alert: NoPredictionTraffic
+        expr: sum(rate(autoscale_predictions_total[10m])) == 0
+        for: 15m
+        labels:
+          severity: info
+        annotations:
+          summary: "No scaling decisions served in the last 15 minutes"
+          description: "Expected only if the autoscaler integration is idle."
