@@ -4,7 +4,8 @@
 
 MLOps course project (Fall 2026) · BCS-7A
 
-> Milestone 1 scope: **core ML pipeline, fully reproducible** — no Docker, no cloud deployment, no REST APIs, no monitoring yet. Those come in later milestones.
+> **Phase 1:** the core ML pipeline is fully reproducible (`dvc repro`).
+> **Phase 2 (this revision):** the policy is productionized — FastAPI inference API, Streamlit console, Docker Compose stack, GitHub Actions CI/CD, Prometheus/Grafana monitoring, PSI/KS drift detection, and an automated retraining hook. See [§8–§12](#8-phase-2--inference-service).
 
 ---
 
@@ -49,6 +50,24 @@ The agent is compared against **two baselines** (a rule-based threshold autoscal
 
 ## 3. Setup
 
+### Fastest path — Docker Compose (Phase 2)
+
+Prereqs: **Docker + Docker Compose** and a clone of this repo. The API, UI, Prometheus, and Grafana come up together:
+
+```bash
+dvc pull                 # fetch the DVC-versioned configs + checkpoint (once)
+docker compose up --build
+```
+
+| Service | URL |
+|---|---|
+| FastAPI docs | <http://localhost:8000/docs> |
+| Streamlit console | <http://localhost:8501> |
+| Prometheus | <http://localhost:9090> |
+| Grafana (admin/admin) | <http://localhost:3000> |
+
+### Local Python development
+
 Prereqs: **Python 3.10–3.12**, **Git**, a local clone of this repo, and a DagsHub access token (DagsHub → Settings → Tokens).
 
 ```bash
@@ -56,6 +75,7 @@ Prereqs: **Python 3.10–3.12**, **Git**, a local clone of this repo, and a Dags
 python -m venv .venv
 source .venv/bin/activate            # Windows: .venv\Scripts\activate
 python -m pip install -r requirements.txt
+python -m pip install -r requirements-serve.txt      # FastAPI, Streamlit, Prometheus client
 python -m pip install -e . --no-deps
 
 # 2. credentials — create a .env from the template (never committed)
@@ -119,7 +139,25 @@ autoscale-rl/
 ├── dvc.lock                  # md5s of data/params/code per stage (committed)
 ├── .dvc/config               # DVC remote (DagsHub); credentials stay in ignored config.local
 │
+├── Dockerfile                # one image: FastAPI API (default) + Streamlit UI (command override)
+├── docker-compose.yml        # api + ui + prometheus + grafana, one command
+├── requirements-serve.txt    # runtime-only serving dependencies
+├── render.yaml               # cloud deployment blueprint (Render)
+├── .github/workflows/        # ci.yml (lint/test/build/push/deploy) + retrain.yml
+├── monitoring/
+│   ├── prometheus/           # scrape config + alert rules
+│   └── grafana/              # provisioned datasource + service/drift dashboard
+├── ui/app.py                 # Streamlit policy playground + monitoring view
+│
 ├── src/autoscale_rl/         # installed as an editable package
+│   ├── serving/              # Phase 2 inference service
+│   │   ├── app.py            # FastAPI app: /predict /health /ready /drift /retrain /metrics
+│   │   ├── model_store.py    # local checkpoint → MLflow Registry loading chain
+│   │   ├── features.py       # raw signals → the exact 7-d training observation
+│   │   ├── drift.py          # PSI + two-sample KS drift monitor
+│   │   ├── retrain.py        # GitHub dispatch / webhook / local queue hook
+│   │   ├── logging_utils.py  # structured JSON logs
+│   │   └── schemas.py        # Pydantic request/response models
 │   ├── ingest.py             # S1: pinned NASA trace download (+ honest synthetic fallback)
 │   ├── extract.py            # S2: raw log → per-minute request counts
 │   ├── validate.py           # S3: schema/null/range/continuity gates (fails the DAG)
@@ -162,22 +200,183 @@ autoscale-rl/
 
 ---
 
-## 8. Roadmap (later milestones — intentionally out of scope here)
+## 8. Phase 2 — Inference service
 
-| Milestone | Items |
-|---|---|
-| 2 | PPO as the second main model; safety-governor wrapper (rule-based fallback on risky actions); shadow-mode promotion gate |
-| 3 | FastAPI policy-decision service, LoCust load tests, demo service, Docker + Cloud Run deployment (CI/CD with eval gate) |
-| 4 | Monitoring dashboards/alerts; retraining on logged real decisions; final report comparing sim vs cloud results |
+The trained policy is served by a FastAPI application
+(`src/autoscale_rl/serving/app.py`). It never re-implements the simulator: the
+7-d observation is built by `serving/features.py` with exactly the same
+normalisation as `TrafficEnv._obs`, so serving cannot silently diverge from
+training.
+
+| Endpoint | Method | What it does |
+|---|---|---|
+| `/health` | GET | liveness, loaded-model metadata, uptime, env summary |
+| `/ready` | GET | readiness — `503` until model + config are loaded |
+| `/predict` | POST | one scaling decision from raw service signals |
+| `/drift` | GET | PSI per feature + two-sample KS on the rolling window |
+| `/retrain` | POST | fire the retraining hook (GitHub / webhook / queue) |
+| `/metrics` | GET | Prometheus exposition format |
+| `/model` | GET | checkpoint source, run id, env config, action space |
+| `/docs` | GET | interactive OpenAPI documentation |
+
+```bash
+curl -X POST http://localhost:8000/predict -H "Content-Type: application/json" -d '{
+  "request_rate": 80, "p95_latency_ms": 180, "utilization": 0.7,
+  "queue_length": 12, "active_instances": 2, "minute_of_day": 720
+}'
+# {"action":1,"action_name":"hold","q_values":[...],"inference_latency_ms":0.4,"model":{...}}
+```
+
+**Model resolution chain** (first hit wins, `serving/model_store.py`):
+
+1. explicit `MODEL_PATH` / constructor argument;
+2. local DVC checkpoint `models/dqn_policy.pt` (`dvc pull`);
+3. MLflow Model Registry on DagsHub — latest version in `MLFLOW_MODEL_STAGE`
+   (default `Staging`) of `MLFLOW_MODEL_NAME` (`AutoScaleRLPolicy`),
+   downloading the `policy/dqn_policy.pt` artifact.
+
+This is what makes a container self-sufficient: weights are not baked into git,
+and a newly registered Staging model can be served by restarting the container.
+
+Run the two processes locally:
+
+```bash
+uvicorn autoscale_rl.serving.app:app --reload --port 8000
+streamlit run ui/app.py                      # API_URL defaults to localhost:8000
+```
 
 ---
 
-## 9. Team
+## 9. One-command Docker stack
 
-- M. Abdul Raheem
-- M. Hayyan Haider
-- Bilal Kashif
+```bash
+dvc pull                 # one-time: fetch DVC-versioned configs + checkpoint
+docker compose up --build
+```
 
-## 10. License
+| Service | Image | Port | Purpose |
+|---|---|---|---|
+| `api` | built from `Dockerfile` | 8000 | FastAPI inference service |
+| `ui` | same image, Streamlit command | 8501 | policy console |
+| `prometheus` | `prom/prometheus:v2.54.1` | 9090 | scrapes `api:8000/metrics` every 15 s |
+| `grafana` | `grafana/grafana:11.2.0` | 3000 | provisioned dashboard + datasource |
+
+The image runs as an unprivileged user, exposes a `HEALTHCHECK`, and reads
+`$PORT` so the same artifact works on Render, Railway, or Cloud Run. The API
+container starts even when the model is missing (readiness stays `503` and
+`/health` reports `degraded`) instead of crash-looping.
+
+```bash
+docker build -t autoscale-rl:latest .
+docker run --rm -p 8000:8000 autoscale-rl:latest
+```
+
+---
+
+## 10. Monitoring, drift and retraining
+
+**Service telemetry** (`prometheus_client`, exposed on `/metrics`):
+
+- `autoscale_http_requests_total{method,path,status}` and
+  `autoscale_http_request_latency_seconds` (histogram, p95 in Grafana);
+- `autoscale_predictions_total{action}` and `autoscale_last_q_spread`;
+- `autoscale_model_loaded`, `autoscale_drift_detected`,
+  `autoscale_drift_psi{feature}`, `autoscale_retrain_requests_total{mode}`.
+
+Every request also writes **one structured JSON log line** to stdout
+(`serving/logging_utils.py`), so the container log stream is directly
+ingestable without a parser.
+
+**Drift** (`serving/drift.py`) is computed over a rolling window of served
+signals (default 512 decisions, minimum 30):
+
+- **PSI** per feature against decile histograms recorded by the *baseline*
+  DVC stage on **training** days → `configs/reference_stats.json`
+  (DVC-versioned, never derived from held-out days);
+- **two-sample Kolmogorov–Smirnov** on the arrival-rate sample, compared with
+  the asymptotic 5% critical value `1.36·sqrt((n+m)/(n·m))`.
+
+PSI > 0.2 or a significant KS result raises `autoscale_drift_detected`, the
+Grafana `ModelDriftDetected` alert, and the `/drift` report.
+
+**Retraining hook** (`serving/retrain.py`, `POST /retrain`) is deliberately
+outside the API process. Priority order:
+
+1. GitHub `repository_dispatch` (event `retrain`) when `GITHUB_REPO` +
+   `GITHUB_TOKEN` are set → `.github/workflows/retrain.yml`;
+2. generic webhook `RETRAIN_WEBHOOK_URL` (Render/Railway/custom orchestrator);
+3. local JSON queue in `RETRAIN_QUEUE_DIR` for a cron/worker.
+
+A `RETRAIN_COOLDOWN_SECONDS` (default 300 s) guard returns `429` on repeated
+triggers. The workflow runs `dvc repro`, pushes artifacts to DagsHub, and the
+evaluation stage re-registers the policy in MLflow.
+
+---
+
+## 11. CI/CD and deployment
+
+`.github/workflows/ci.yml` runs on every push and pull request:
+
+| Job | Steps |
+|---|---|
+| `lint` | `ruff check src ui tests scripts` |
+| `test` | install pinned deps + `pytest` |
+| `build` | Docker build; on `main`, push to `ghcr.io/<repo>` (branch, SHA, `latest`) |
+| `deploy` | optional Render deploy hook (`RENDER_DEPLOY_HOOK_URL` secret) |
+
+`.github/workflows/retrain.yml` is triggered by `repository_dispatch`
+(`retrain`), manually, or weekly. It authenticates the DagsHub remote, runs
+`dvc repro`, pushes artifacts, and uploads reports as a workflow artifact.
+
+**Cloud deployment (Render blueprint).** `render.yaml` defines two web
+services from the same Docker image (API + UI), with `/health` as the health
+check and `$PORT` support. To deploy: push to GitHub → Render Dashboard → New →
+Blueprint → select the repo → set `GITHUB_TOKEN` (and optionally
+`RETRAIN_WEBHOOK_URL`) → apply. Render builds the Dockerfile and deploys on
+every push to `main`. The GitHub Actions deploy job can also call a Render
+deploy hook.
+
+Required GitHub secrets for the retraining workflow: `DAGSHUB_USERNAME`,
+`DAGSHUB_TOKEN`; optional: `RENDER_DEPLOY_HOOK_URL`.
+
+---
+
+## 12. Tests and verification
+
+```bash
+pytest -q
+```
+
+Coverage includes the Phase 1 core (simulator determinism, DQN, validation,
+policies, registry) and Phase 2: PSI/KS drift math, `/health`, `/ready`,
+`/predict`, `/model`, `/metrics`, `/drift`, `/retrain` (local-queue fallback),
+graceful degradation without a model, and invalid-payload rejection. The API
+tests build a tiny random checkpoint and temporary configs, so they need no
+DVC artifacts, registry, or network.
+
+The architecture diagram is generated reproducibly with
+`python scripts/make_architecture_diagram.py` → `docs/architecture.png`
+(also `.svg`). The Phase 2 PDF report is built with
+`python scripts/make_phase2_report.py` → `docs/Phase2_Report.pdf`.
+
+---
+
+## 13. Roadmap
+
+| Status | Items |
+|---|---|
+| ✅ Phase 1 | reproducible DVC pipeline, baselines, Double-DQN, held-out evaluation, MLflow registry |
+| ✅ Phase 2 | FastAPI service, Streamlit UI, Docker Compose, CI/CD, monitoring, drift + retraining hook, Render blueprint |
+| Next | PPO as a second model; safety-governor wrapper (rule-based fallback on risky actions); shadow-mode promotion gate; eval-gated Production promotion |
+
+---
+
+## 14. Team
+
+- M. Abdul Raheem (23L-0588)
+- M. Hayyan Haider (23L-0727)
+- Bilal Kashif (23L-0757)
+
+## 15. License
 
 MIT (course-project code).

@@ -28,3 +28,28 @@ git config --local user.email "<the email you use on GitHub>"
   3. adding one extra unit test for their module.
 - Never commit `data/`, `models/`, `reports/`, `mlruns/`, `.env` (see .gitignore);
   artifacts travel through DVC (`dvc push`).
+
+## Commit ownership (Phase 2 — productionization)
+
+| Member | Owns (files) | Suggested commits |
+|---|---|---|
+| **M. Abdul Raheem** (23L-0588, repo lead) | `Dockerfile`, `docker-compose.yml`, `.dockerignore`, `requirements-serve.txt`, `.github/workflows/`, `render.yaml`, `README.md`, `docs/architecture.*`, `docs/Phase2_Report.pdf`, `scripts/make_architecture_diagram.py`, `scripts/make_phase2_report.py`, `scripts/package_phase2.py`, DVC re-lock | `feat(serve): containerize API/UI stack with compose` · `ci: lint, test, build/push and deploy workflow` · `docs: architecture diagram + Phase 2 report` |
+| **M. Hayyan Haider** (23L-0727) | `src/autoscale_rl/serving/drift.py`, `src/autoscale_rl/baseline.py` (reference stats), `ui/app.py`, `monitoring/`, `tests/test_drift.py` | `feat(drift): PSI + KS monitor with training-window reference stats` · `feat(ui): Streamlit policy + monitoring console` · `feat(monitoring): Prometheus scrape config, alerts, Grafana dashboard` |
+| **Bilal Kashif** (23L-0757) | `src/autoscale_rl/serving/{app,schemas,features,model_store,logging_utils,retrain}.py`, `tests/test_api.py` | `feat(api): FastAPI /predict /health /ready /drift /retrain /metrics` · `feat(serve): registry-aware model loading + structured logs` · `test(api): endpoint and degradation tests` |
+
+### A note on commit authors
+
+The Phase 2 commits were created on the team lead's machine so the submission
+is complete tonight. Hayyan's and Bilal's commits use the placeholder emails
+`hayyan.haider@example.com` and `bilal.kashif@example.com`. To attach the
+commits to their real GitHub accounts, each member can rewrite the author on
+their own clone:
+
+```bash
+git rebase -i --root
+# mark the relevant commits with:  exec git commit --amend --author="Name <email>" --no-edit
+git push --force-with-lease
+```
+
+(or, for a single commit: `git commit --amend --author="Name <email>" --no-edit`).
+

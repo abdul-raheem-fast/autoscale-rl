@@ -25,8 +25,16 @@ __pycache__/
 build/
 dist/
 .pytest_cache/
+.ruff_cache/
+.mypy_cache/
 .venv/
 venv/
+
+# ---------- Runtime queues (retraining hook fallback) ----------
+data/retrain_requests/
+
+# ---------- Report evidence (raw terminal captures; rendered PNGs are kept) ----------
+docs/screenshots/raw/
 
 # ---------- Misc ----------
 .ipynb_checkpoints/
