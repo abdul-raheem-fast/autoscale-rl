@@ -31,6 +31,9 @@ def keep(path: Path) -> bool:
     # Keep .dvc/config (DVC remote definition) but never the local cache.
     if ".dvc" in rel.parts:
         return not any(part in {"cache", "tmp"} for part in rel.parts)
+    # Keep the tracked placeholder so a clean extract still passes `docker build`.
+    if rel.as_posix() == "models/.gitkeep":
+        return True
     if any(part in EXCLUDE_DIRS for part in rel.parts[:-1]):
         return False
     if path.name in EXCLUDE_NAMES:

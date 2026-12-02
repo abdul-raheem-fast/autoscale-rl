@@ -1,0 +1,51 @@
+{
+  "base_latency_ms": 45.0,
+  "episodes": {
+    "eval_days": [
+      22,
+      23,
+      24,
+      25,
+      26,
+      27
+    ],
+    "steps_per_episode": 1440,
+    "train_days": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21
+    ]
+  },
+  "max_instances": 8,
+  "min_instances": 1,
+  "name": "autoscale-rl-sim",
+  "note": "Derived from the trace's actual peak demand so the environment asks the agent for realistic scale range.",
+  "service_rate_per_instance": 25.0,
+  "sla_latency_ms": 300.0,
+  "source_trace": "nasa-http-jul95",
+  "traffic": {
+    "burstiness_p99_over_mean": 3.0300617061080746,
+    "max_rate_per_minute": 405,
+    "mean_rate_per_minute": 47.853810933191674,
+    "p99_rate_per_minute": 145.0
+  }
+}
