@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 import torch
 
-from autoscale_rl.dqn import DQNAgent, QNet, compute_eps
+from autoscale_rl.dqn import DQNAgent, compute_eps
 
 CFG = {
     "hidden_sizes": [16, 16],

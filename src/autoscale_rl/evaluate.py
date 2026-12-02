@@ -15,7 +15,7 @@ import json
 
 import pandas as pd
 
-from .config import load_params, out_path, save_json, set_seeds
+from .config import out_path, save_json, set_seeds
 from .context import eval_days, load_context
 from .dqn import DQNAgent
 from .evaluation import evaluate_policy, make_env_factory
@@ -114,7 +114,7 @@ def main() -> None:
     save_json(rl_metrics_path, {k: v for k, v in policy_metrics["dqn"].items()})
 
     mlflow, _ = configure_mlflow(params)
-    with start_run(mlflow, run_name="rl-eval-heldout") as run:
+    with start_run(mlflow, run_name="rl-eval-heldout"):
         log_params_flat(mlflow, "config.", {
             "eval_days": days, "train_run_id": train_run_id,
             "sim.sla_latency_ms": envp["sla_latency_ms"],

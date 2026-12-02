@@ -1,6 +1,5 @@
 import numpy as np
 import pandas as pd
-import pytest
 
 from autoscale_rl.validate import build_checks, train_eval_split
 

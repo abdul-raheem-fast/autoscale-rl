@@ -1,6 +1,5 @@
 import numpy as np
 import pandas as pd
-import pytest
 
 from autoscale_rl.simulator import SimConfig, TrafficEnv, day_frames_from_df
 
@@ -18,7 +17,8 @@ def test_episode_deterministic_for_same_seed():
     env1 = make_env()
     env2 = make_env()
     for _ in range(50):
-        r1 = env1.step(1); r2 = env2.step(1)
+        r1 = env1.step(1)
+        r2 = env2.step(1)
         assert r1[1] == r2[1]
         assert np.allclose(r1[0], r2[0])
 

@@ -13,7 +13,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from .config import load_params, out_path, save_json, set_seeds, smoke
+from .config import out_path, save_json, set_seeds, smoke
 from .context import eval_days, load_context, training_days
 from .dqn import DQNAgent, compute_eps
 from .evaluation import evaluate_policy, make_env_factory
@@ -38,7 +38,8 @@ def reward_plot(episode_log: pd.DataFrame, out_png: Path):
     ax.set_xlabel("episode")
     ax.set_ylabel("total reward")
     ax.set_title("Double-DQN training — reward curve")
-    ax.legend(); fig.tight_layout()
+    ax.legend()
+    fig.tight_layout()
     fig.savefig(out_png, dpi=130)
     plt.close(fig)
 

@@ -25,7 +25,7 @@ import random
 import urllib.request
 from pathlib import Path
 
-from .config import load_params, out_path, set_seeds, save_json, smoke
+from .config import load_params, out_path, set_seeds, save_json
 from .mlflow_utils import (configure_mlflow, log_artifact, log_params_flat,
                            log_summary_metrics, start_run)
 
@@ -85,7 +85,6 @@ def write_synthetic_log(path: Path, params: dict, seed: int) -> None:
 
     burst_days = {3: 4.0, 11: 8.0, 19: 5.0}   # flash-crowd multipliers
     with open(path, "w", encoding="utf-8", newline="\n") as f:
-        minute = dt.timedelta(minutes=1)
         for day in range(days):
             t0 = start + dt.timedelta(days=day)
             weekend = t0.weekday() >= 5

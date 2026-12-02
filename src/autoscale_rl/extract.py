@@ -13,7 +13,6 @@ Output (DVC-tracked):
 """
 from __future__ import annotations
 
-import sys
 from collections import Counter
 
 import pandas as pd
