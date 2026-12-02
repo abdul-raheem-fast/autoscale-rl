@@ -9,12 +9,12 @@ stages:
       size: 2374
     - path: src/autoscale_rl/ingest.py
       hash: md5
-      md5: d30df9c64623122522052043e3e0f317
-      size: 7369
+      md5: 67ce2f41590cfa1cfa65d5e9cea1bcc5
+      size: 7320
     - path: src/autoscale_rl/mlflow_utils.py
       hash: md5
-      md5: 001dcb40293431ecf6a7a1397b182b6d
-      size: 5012
+      md5: c0d72777d10e2bf98ab25d88b35980d5
+      size: 4872
     params:
       params.yaml:
         ingest:
@@ -39,6 +39,7 @@ stages:
           validation_report: reports/data_validation.json
           baseline_metrics: reports/baseline_metrics.json
           baseline_episodes: reports/baseline_episodes.csv
+          reference_stats: configs/reference_stats.json
           model: models/dqn_policy.pt
           train_meta: models/train_meta.json
           episode_log: reports/episode_log.csv
@@ -70,12 +71,12 @@ stages:
       size: 2374
     - path: src/autoscale_rl/extract.py
       hash: md5
-      md5: 310612e141c099efe674a897365a6c76
-      size: 4648
+      md5: f64c9fadc2c3a59b97363ef9ec1c5dca
+      size: 4636
     - path: src/autoscale_rl/mlflow_utils.py
       hash: md5
-      md5: 001dcb40293431ecf6a7a1397b182b6d
-      size: 5012
+      md5: c0d72777d10e2bf98ab25d88b35980d5
+      size: 4872
     params:
       params.yaml:
         mlflow:
@@ -91,6 +92,7 @@ stages:
           validation_report: reports/data_validation.json
           baseline_metrics: reports/baseline_metrics.json
           baseline_episodes: reports/baseline_episodes.csv
+          reference_stats: configs/reference_stats.json
           model: models/dqn_policy.pt
           train_meta: models/train_meta.json
           episode_log: reports/episode_log.csv
@@ -118,8 +120,8 @@ stages:
       size: 2374
     - path: src/autoscale_rl/mlflow_utils.py
       hash: md5
-      md5: 001dcb40293431ecf6a7a1397b182b6d
-      size: 5012
+      md5: c0d72777d10e2bf98ab25d88b35980d5
+      size: 4872
     - path: src/autoscale_rl/validate.py
       hash: md5
       md5: 1882f6be41d5e18d12ab86f5fc5ac172
@@ -139,6 +141,7 @@ stages:
           validation_report: reports/data_validation.json
           baseline_metrics: reports/baseline_metrics.json
           baseline_episodes: reports/baseline_episodes.csv
+          reference_stats: configs/reference_stats.json
           model: models/dqn_policy.pt
           train_meta: models/train_meta.json
           episode_log: reports/episode_log.csv
@@ -179,8 +182,8 @@ stages:
       size: 4090
     - path: src/autoscale_rl/mlflow_utils.py
       hash: md5
-      md5: 001dcb40293431ecf6a7a1397b182b6d
-      size: 5012
+      md5: c0d72777d10e2bf98ab25d88b35980d5
+      size: 4872
     - path: src/autoscale_rl/validate.py
       hash: md5
       md5: 1882f6be41d5e18d12ab86f5fc5ac172
@@ -207,6 +210,7 @@ stages:
           validation_report: reports/data_validation.json
           baseline_metrics: reports/baseline_metrics.json
           baseline_episodes: reports/baseline_episodes.csv
+          reference_stats: configs/reference_stats.json
           model: models/dqn_policy.pt
           train_meta: models/train_meta.json
           episode_log: reports/episode_log.csv
@@ -235,8 +239,8 @@ stages:
       size: 931
     - path: src/autoscale_rl/baseline.py
       hash: md5
-      md5: 0b4139249df71512c85affcb20c1565c
-      size: 3772
+      md5: 57fb7c7f85d55bb02c994c300734066b
+      size: 6209
     - path: src/autoscale_rl/config.py
       hash: md5
       md5: 87c615c19075fa7155c46621a4a5ba0c
@@ -251,8 +255,8 @@ stages:
       size: 4153
     - path: src/autoscale_rl/mlflow_utils.py
       hash: md5
-      md5: 001dcb40293431ecf6a7a1397b182b6d
-      size: 5012
+      md5: c0d72777d10e2bf98ab25d88b35980d5
+      size: 4872
     - path: src/autoscale_rl/policies.py
       hash: md5
       md5: 40710ca45f17d6860e4406048a8b3174
@@ -283,6 +287,7 @@ stages:
           validation_report: reports/data_validation.json
           baseline_metrics: reports/baseline_metrics.json
           baseline_episodes: reports/baseline_episodes.csv
+          reference_stats: configs/reference_stats.json
           model: models/dqn_policy.pt
           train_meta: models/train_meta.json
           episode_log: reports/episode_log.csv
@@ -298,6 +303,10 @@ stages:
           sla_weight: 3.0
           change_weight: 0.2
     outs:
+    - path: configs/reference_stats.json
+      hash: md5
+      md5: 113e64d277025a5f8ed58a517b50bb8d
+      size: 111295
     - path: reports/baseline_episodes.csv
       hash: md5
       md5: 49218fd88a3abb8d9201389b1374279e
@@ -331,8 +340,8 @@ stages:
       size: 4153
     - path: src/autoscale_rl/mlflow_utils.py
       hash: md5
-      md5: 001dcb40293431ecf6a7a1397b182b6d
-      size: 5012
+      md5: c0d72777d10e2bf98ab25d88b35980d5
+      size: 4872
     - path: src/autoscale_rl/policies.py
       hash: md5
       md5: 40710ca45f17d6860e4406048a8b3174
@@ -343,8 +352,8 @@ stages:
       size: 8164
     - path: src/autoscale_rl/train.py
       hash: md5
-      md5: 1716a9dfb2674c52970f70cae34ff04b
-      size: 7692
+      md5: f6d616e635f7f926dff38e50c20a5108
+      size: 7683
     params:
       params.yaml:
         dqn:
@@ -377,6 +386,7 @@ stages:
           validation_report: reports/data_validation.json
           baseline_metrics: reports/baseline_metrics.json
           baseline_episodes: reports/baseline_episodes.csv
+          reference_stats: configs/reference_stats.json
           model: models/dqn_policy.pt
           train_meta: models/train_meta.json
           episode_log: reports/episode_log.csv
@@ -394,20 +404,20 @@ stages:
     outs:
     - path: models/dqn_policy.pt
       hash: md5
-      md5: c4714954ed2bbf1048bd203cfbba263e
+      md5: bbf2f0226928dc4e743200866588fa2b
       size: 74598
     - path: models/train_meta.json
       hash: md5
-      md5: 6bf9f94fc5d79c136a22796fb8015534
+      md5: 62dd05c1bea88d3e9c8273334b8e1798
       size: 873
     - path: reports/episode_log.csv
       hash: md5
-      md5: 313bc6c6a69ababa293108cb662f9aee
-      size: 9130
+      md5: 8b2057012c68bcc678a57da6a4b060b6
+      size: 9134
     - path: reports/train_reward_curve.png
       hash: md5
-      md5: 6f532d54a401bb5b4f60ecd1eab0946c
-      size: 62550
+      md5: ca3264294b04302fe5ac9c6ccf58c3ba
+      size: 63071
   evaluate:
     cmd: python -m autoscale_rl.evaluate
     deps:
@@ -421,11 +431,11 @@ stages:
       size: 1220783
     - path: models/dqn_policy.pt
       hash: md5
-      md5: c4714954ed2bbf1048bd203cfbba263e
+      md5: bbf2f0226928dc4e743200866588fa2b
       size: 74598
     - path: models/train_meta.json
       hash: md5
-      md5: 6bf9f94fc5d79c136a22796fb8015534
+      md5: 62dd05c1bea88d3e9c8273334b8e1798
       size: 873
     - path: src/autoscale_rl/config.py
       hash: md5
@@ -441,16 +451,16 @@ stages:
       size: 6383
     - path: src/autoscale_rl/evaluate.py
       hash: md5
-      md5: 94a8ebaac29458e2be97732e040d34b0
-      size: 6795
+      md5: 78a82b44ed12288ca3d2efeec26f0305
+      size: 6775
     - path: src/autoscale_rl/evaluation.py
       hash: md5
       md5: c753d394b99acccea47fdc370e6188e5
       size: 4153
     - path: src/autoscale_rl/mlflow_utils.py
       hash: md5
-      md5: 001dcb40293431ecf6a7a1397b182b6d
-      size: 5012
+      md5: c0d72777d10e2bf98ab25d88b35980d5
+      size: 4872
     - path: src/autoscale_rl/policies.py
       hash: md5
       md5: 40710ca45f17d6860e4406048a8b3174
@@ -487,6 +497,7 @@ stages:
           validation_report: reports/data_validation.json
           baseline_metrics: reports/baseline_metrics.json
           baseline_episodes: reports/baseline_episodes.csv
+          reference_stats: configs/reference_stats.json
           model: models/dqn_policy.pt
           train_meta: models/train_meta.json
           episode_log: reports/episode_log.csv
@@ -504,13 +515,13 @@ stages:
     outs:
     - path: reports/comparison.json
       hash: md5
-      md5: d5a7d0824e7a3eda7efbdec9be79142a
-      size: 2110
+      md5: 760db0e79b2937a2dd73773dd37bd040
+      size: 2098
     - path: reports/rl_episodes.csv
       hash: md5
-      md5: 3124ff952613e53a94022bc8b7c3a101
-      size: 2091009
+      md5: 5343a5a82144d8ca958ff3c8aa18b854
+      size: 2079240
     - path: reports/rl_metrics.json
       hash: md5
-      md5: f006bb4252677f202232cabe25fdbeec
-      size: 427
+      md5: 96fd0c861e8b28fd0d88fe83281cc318
+      size: 425

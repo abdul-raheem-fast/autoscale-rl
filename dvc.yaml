@@ -93,6 +93,7 @@ stages:
     outs:
       - reports/baseline_metrics.json
       - reports/baseline_episodes.csv
+      - configs/reference_stats.json
 
   train_dqn:
     cmd: python -m autoscale_rl.train

@@ -4,23 +4,75 @@ Two MLflow runs (baseline-threshold, baseline-random) are produced here on
 the TRAIN replay window with per-episode metrics + artifacts. This is the
 baseline half of the model requirement; stage 7 compares the DQN against
 exactly these metrics on held-out days.
+
+Phase 2 addition: the threshold (healthy rule-based) replay also produces
+`configs/reference_stats.json` — the per-feature distribution of normal
+service behaviour on TRAINING days. The serving API uses it as the reference
+distribution for PSI/KS drift detection, so drift is defined against data the
+model actually learned from (never against the held-out evaluation days).
 """
 from __future__ import annotations
 
+import numpy as np
 import pandas as pd
 
-from .config import load_params, out_path, save_json, set_seeds, smoke
+from .config import out_path, save_json, set_seeds, smoke
 from .context import load_context, training_days
 from .evaluation import evaluate_policy, make_env_factory
 from .mlflow_utils import (configure_mlflow, log_artifact, log_params_flat,
                             log_summary_metrics, start_run)
 from .policies import RandomPolicy, ThresholdPolicy
 
+REFERENCE_FEATURES = ["arrivals", "p95_latency", "utilization", "queue", "instances"]
 
-def run_baselines(params, trace, envp, sim_cfg, factory) -> dict:
+
+def feature_reference(values, n_sample: int = 1000) -> dict:
+    """Summarise one feature's distribution: stats + decile bins + a sample.
+
+    The bin edges + proportions drive PSI; the sample drives the two-sample
+    KS test in the serving drift monitor.
+    """
+    arr = np.asarray(values, dtype=float)
+    arr = arr[np.isfinite(arr)]
+    if arr.size == 0:
+        raise ValueError("cannot build a reference distribution from zero values")
+
+    edges = np.unique(np.quantile(arr, np.linspace(0.0, 1.0, 11)))
+    if edges.size < 3:                     # degenerate (near-constant) feature
+        edges = np.linspace(float(arr.min()), float(arr.max()) + 1e-9, 3)
+    counts, _ = np.histogram(arr, bins=edges)
+    props = counts / max(1, counts.sum())
+
+    idx = np.unique(np.linspace(0, arr.size - 1, min(n_sample, arr.size)).astype(int))
+    sample = np.sort(arr)[idx]
+
+    return {
+        "mean": float(arr.mean()),
+        "std": float(arr.std()),
+        "min": float(arr.min()),
+        "max": float(arr.max()),
+        "edges": edges.tolist(),
+        "props": props.tolist(),
+        "sample": sample.tolist(),
+    }
+
+
+def build_reference_stats(per_minute: pd.DataFrame, policy_name: str) -> dict:
+    features = {}
+    for name in REFERENCE_FEATURES:
+        if name in per_minute.columns:
+            features[name] = feature_reference(per_minute[name])
+    return {
+        "created_from": f"{policy_name} policy replay on training-window days",
+        "n_minutes": int(len(per_minute)),
+        "features": features,
+    }
+
+
+def run_baselines(params, trace, envp, sim_cfg, factory) -> tuple:
     bl = params["baseline"]
-    df_frames = pd.DataFrame()
     metrics_out = {}
+    reference_stats = None
     policies = {
         bl["name"]: ThresholdPolicy(
             scale_up_util=float(bl["scale_up_util"]),
@@ -53,11 +105,17 @@ def run_baselines(params, trace, envp, sim_cfg, factory) -> dict:
             ep_csv = out_path(params, "baseline_episodes")
             per_ep.to_csv(ep_csv, index=False)
             log_artifact(mlflow, str(ep_csv), artifact_dir="baselines")
+
+            if name == bl["name"]:
+                reference_stats = build_reference_stats(per_min, name)
+                ref_path = out_path(params, "reference_stats")
+                save_json(ref_path, reference_stats)
+                log_artifact(mlflow, str(ref_path), artifact_dir="serving")
         print(f"[baseline] {name}: reward={metrics['mean_reward']:.1f} "
               f"cost={metrics['total_cost_units']:.1f} "
               f"viol_min={metrics['total_violations_min']} "
               f"actions={metrics['scale_actions_total']} (run {run.info.run_id})")
-    return metrics_out
+    return metrics_out, reference_stats
 
 
 def main() -> None:
@@ -68,15 +126,17 @@ def main() -> None:
     if not days:
         raise RuntimeError("no training days available for baseline")
 
-    from .evaluation import make_env_factory as _f  # see eval module limits
-    factory = _f(trace, sim_cfg, days)
+    factory = make_env_factory(trace, sim_cfg, days)
     # deterministic episode count for the baseline window
     factory.n_episodes = len(days)
 
-    metrics = run_baselines(params, trace, envp, sim_cfg, factory)
+    metrics, reference_stats = run_baselines(params, trace, envp, sim_cfg, factory)
     metrics_path = out_path(params, "baseline_metrics")
     save_json(metrics_path, metrics)
+    n_feats = len((reference_stats or {}).get("features", {}))
     print(f"[baseline] metrics -> {metrics_path}")
+    print(f"[baseline] drift reference stats -> {out_path(params, 'reference_stats')} "
+          f"({n_feats} features, {(reference_stats or {}).get('n_minutes', 0)} minutes)")
 
 
 if __name__ == "__main__":
