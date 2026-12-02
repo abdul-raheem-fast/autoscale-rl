@@ -1,0 +1,112 @@
+# =============================================================================
+# AutoScale-RL — full Phase 2 stack in one command:
+#
+#   docker compose up --build
+#
+#   API          http://localhost:8000/docs
+#   Streamlit UI http://localhost:8501
+#   Prometheus   http://localhost:9090
+#   Grafana      http://localhost:3000   (anonymous viewer enabled; admin/admin)
+# =============================================================================
+name: autoscale-rl
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: autoscale-rl:latest
+    command:
+      - uvicorn
+      - autoscale_rl.serving.app:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+    environment:
+      CONFIG_DIR: /app/configs
+      DEFAULT_MODEL_PATH: /app/models/dqn_policy.pt
+      LOG_LEVEL: INFO
+      # Optional retraining hook targets (leave blank for the local queue mode).
+      GITHUB_REPO: ${GITHUB_REPO:-}
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+      RETRAIN_WEBHOOK_URL: ${RETRAIN_WEBHOOK_URL:-}
+      RETRAIN_QUEUE_DIR: /app/data/retrain_requests
+      RETRAIN_COOLDOWN_SECONDS: "300"
+      # Registry fallback (only used when no local checkpoint is present).
+      MLFLOW_TRACKING_URI: ${MLFLOW_TRACKING_URI:-}
+      MLFLOW_MODEL_NAME: ${MLFLOW_MODEL_NAME:-AutoScaleRLPolicy}
+      MLFLOW_MODEL_STAGE: ${MLFLOW_MODEL_STAGE:-Staging}
+    ports:
+      - "8000:8000"
+    volumes:
+      - retrain_queue:/app/data/retrain_requests
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    restart: unless-stopped
+
+  ui:
+    image: autoscale-rl:latest
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command:
+      - streamlit
+      - run
+      - ui/app.py
+      - --server.address=0.0.0.0
+      - --server.port=8501
+      - --server.headless=true
+      - --browser.gatherUsageStats=false
+    environment:
+      API_URL: http://api:8000
+    ports:
+      - "8501:8501"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --web.enable-lifecycle
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus_data:/prometheus
+    ports:
+      - "9090:9090"
+    depends_on:
+      api:
+        condition: service_started
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:11.2.0
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+
+volumes:
+  prometheus_data:
+  grafana_data:
+  retrain_queue:

@@ -1,0 +1,8 @@
+# Runtime-only dependencies for the Phase 2 serving stack.
+# Kept separate from requirements.txt so the training image stays lean and the
+# API image can be built without the full scientific stack.
+fastapi==0.115.5
+uvicorn==0.32.0
+prometheus-client==0.21.0
+streamlit==1.40.1
+httpx==0.27.2

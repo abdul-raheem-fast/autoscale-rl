@@ -1,0 +1,19 @@
+# Build context hygiene — keep the image small and reproducible.
+.git
+.github
+.dvc
+.venv
+venv
+__pycache__
+*.py[cod]
+.pytest_cache
+.ruff_cache
+.mypy_cache
+mlruns
+mlartifacts
+data
+reports
+*.zip
+*.pdf
+docs
+notebooks
