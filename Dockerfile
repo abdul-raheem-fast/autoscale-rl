@@ -30,6 +30,7 @@ ARG PIP_EXTRA_INDEX_URL=https://download.pytorch.org/whl/cpu
 COPY requirements.txt requirements-serve.txt ./
 RUN python -m pip install --index-url "$PIP_INDEX_URL" \
         --extra-index-url "$PIP_EXTRA_INDEX_URL" \
+        --timeout 300 --retries 10 \
         -r requirements.txt -r requirements-serve.txt
 
 # Project metadata + source (editable install keeps the package importable

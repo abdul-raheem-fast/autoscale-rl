@@ -1,7 +1,10 @@
 # ---------- DVC-managed artifacts (versioned, never committed to git) ----------
 data/raw/
 data/processed/
-models/
+# Model weights are DVC-tracked. The placeholder keeps the directory present in
+# a plain git checkout so `docker build` (which COPYs models/) works in CI.
+models/*
+!models/.gitkeep
 reports/
 !reports/**/*.dvc
 !reports/screenshots/.gitignore
