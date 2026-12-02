@@ -1,0 +1,91 @@
+# =============================================================================
+# Retraining pipeline hook.
+#
+# Triggered by the serving API (POST /retrain -> GitHub repository_dispatch,
+# event type "retrain"), by a drift alert, manually from the Actions tab, or on
+# a weekly schedule. It replays the full DVC DAG, pushes new artifacts to the
+# DagsHub remote, and re-registers the policy in the MLflow registry.
+#
+# Required repository secrets:
+#   DAGSHUB_USERNAME, DAGSHUB_TOKEN  (DVC remote + MLflow auth)
+# =============================================================================
+name: retrain
+
+on:
+  repository_dispatch:
+    types: [retrain]
+  workflow_dispatch:
+    inputs:
+      reason:
+        description: Why is the pipeline being retrained?
+        required: false
+        default: manual
+  schedule:
+    # Weekly safety net, Monday 02:00 UTC.
+    - cron: "0 2 * * 1"
+
+concurrency:
+  group: retrain
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  PYTHON_VERSION: "3.12"
+  MLFLOW_TRACKING_URI: https://dagshub.com/abdul-raheem-fast/autoscale-rl.mlflow
+  MLFLOW_TRACKING_USERNAME: ${{ secrets.DAGSHUB_USERNAME }}
+  MLFLOW_TRACKING_PASSWORD: ${{ secrets.DAGSHUB_TOKEN }}
+  DAGSHUB_USERNAME: ${{ secrets.DAGSHUB_USERNAME }}
+  DAGSHUB_TOKEN: ${{ secrets.DAGSHUB_TOKEN }}
+
+jobs:
+  retrain:
+    name: Replay DVC pipeline
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - name: Explain trigger
+        run: |
+          echo "reason: ${{ github.event.client_payload.reason || github.event.inputs.reason || 'scheduled' }}"
+          echo "actor:  ${{ github.actor }}"
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+          python -m pip install -e . --no-deps
+
+      - name: Authenticate DVC remote
+        run: |
+          dvc remote modify origin --local auth basic
+          dvc remote modify origin --local user "$DAGSHUB_USERNAME"
+          dvc remote modify origin --local password "$DAGSHUB_TOKEN"
+
+      - name: Pull current artifacts
+        run: dvc pull --no-run-cache || true
+
+      - name: Reproduce pipeline
+        run: dvc repro
+
+      - name: Push new artifacts
+        run: dvc push
+
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: retrain-reports
+          path: |
+            reports/*.json
+            reports/*.csv
+            configs/reference_stats.json
+          if-no-files-found: ignore
+          retention-days: 30

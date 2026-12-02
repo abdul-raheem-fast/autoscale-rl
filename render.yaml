@@ -1,0 +1,53 @@
+# =============================================================================
+# Render Blueprint — one-click cloud deployment of the Phase 2 stack.
+#
+#   1. Push this repo to GitHub.
+#   2. Render Dashboard -> New -> Blueprint -> select the repo.
+#   3. Set the secrets marked `sync: false` (DagsHub token, optional retrain
+#      hook). Render builds the Dockerfile and health-checks /health.
+#
+# The UI is a second web service from the same image; its API_URL points at
+# the API service's public hostname.
+# =============================================================================
+services:
+  - type: web
+    name: autoscale-rl-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: CONFIG_DIR
+        value: /app/configs
+      - key: DEFAULT_MODEL_PATH
+        value: /app/models/dqn_policy.pt
+      - key: LOG_LEVEL
+        value: INFO
+      - key: MLFLOW_TRACKING_URI
+        value: https://dagshub.com/abdul-raheem-fast/autoscale-rl.mlflow
+      - key: MLFLOW_MODEL_NAME
+        value: AutoScaleRLPolicy
+      - key: MLFLOW_MODEL_STAGE
+        value: Staging
+      - key: GITHUB_REPO
+        value: abdul-raheem-fast/autoscale-rl
+      - key: GITHUB_TOKEN
+        sync: false
+      - key: RETRAIN_WEBHOOK_URL
+        sync: false
+      - key: RETRAIN_COOLDOWN_SECONDS
+        value: "300"
+
+  - type: web
+    name: autoscale-rl-ui
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    autoDeploy: true
+    dockerCommand: /app/docker/ui-entrypoint.sh
+    envVars:
+      - key: API_URL
+        value: https://autoscale-rl-api.onrender.com
