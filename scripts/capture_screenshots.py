@@ -37,14 +37,15 @@ def capture_grafana(page) -> None:
     page.goto("http://127.0.0.1:3000/d/autoscale-rl", wait_until="domcontentloaded",
               timeout=60000)
     page.wait_for_selector("text=Requests (last 5m)", timeout=60000)
-    page.wait_for_timeout(4000)
+    page.wait_for_timeout(7000)  # let transient Grafana toasts dismiss
     page.screenshot(path=str(OUT / "grafana.png"), full_page=False)
 
 
 def capture_prometheus(page) -> None:
     page.goto("http://127.0.0.1:9090/targets", wait_until="domcontentloaded",
               timeout=60000)
-    page.wait_for_selector("text=autoscale-api", timeout=60000)
+    page.wait_for_selector("text=autoscale-api", state="attached", timeout=60000)
+    page.wait_for_timeout(2500)
     page.screenshot(path=str(OUT / "prometheus.png"), full_page=False)
 
 

@@ -27,10 +27,16 @@ services:
         value: INFO
       - key: MLFLOW_TRACKING_URI
         value: https://dagshub.com/abdul-raheem-fast/autoscale-rl.mlflow
+      - key: MLFLOW_TRACKING_USERNAME
+        sync: false
+      - key: MLFLOW_TRACKING_PASSWORD
+        sync: false
       - key: MLFLOW_MODEL_NAME
         value: AutoScaleRLPolicy
       - key: MLFLOW_MODEL_STAGE
         value: Staging
+      - key: MLFLOW_MODEL_ARTIFACT
+        value: policy/dqn_policy.pt
       - key: GITHUB_REPO
         value: abdul-raheem-fast/autoscale-rl
       - key: GITHUB_TOKEN

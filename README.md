@@ -359,6 +359,17 @@ The architecture diagram is generated reproducibly with
 (also `.svg`). The Phase 2 PDF report is built with
 `python scripts/make_phase2_report.py` → `docs/Phase2_Report.pdf`.
 
+Delivery status, evidence and the remaining owner split live in
+[`docs/phase2_checklist.md`](docs/phase2_checklist.md). The report embeds the
+CI, API, UI, Grafana and log captures from `docs/screenshots/`; regenerate the
+PDF after refreshing any screenshot:
+
+```bash
+python scripts/capture_screenshots.py          # needs the stack running
+python scripts/make_phase2_report.py
+python scripts/package_phase2.py               # 23L-0588_23L-0727_23L-0757_Phase2.zip
+```
+
 ---
 
 ## 13. Roadmap
