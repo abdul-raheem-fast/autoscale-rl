@@ -64,12 +64,12 @@ curl -s <mlflow>/api/2.0/mlflow/experiments/search   # experiment "autoscale-rl"
 | Screenshot | File | What it proves |
 |---|---|---|
 | GitHub Actions | `docs/screenshots/ci_actions.png` | lint + pytest + image build/push green |
-| Containers | `docs/screenshots/containers.png` | `docker compose ps` full stack (capture after deploy/build) |
 | API docs | `docs/screenshots/api_docs.png` | FastAPI contract |
 | UI | `docs/screenshots/ui.png` | Streamlit decision console |
 | Grafana | `docs/screenshots/grafana.png` | service + drift dashboard |
 | Logs | `docs/screenshots/logs.png` | structured JSON request logs |
-| Prometheus | `docs/screenshots/prometheus.png` | scrape target UP (optional extra) |
+| Prometheus | `docs/screenshots/prometheus.png` | scrape target UP |
+| Containers | `docs/screenshots/containers.png` | **pending** — capture `docker compose ps` after deployment |
 
 ## 5. Remaining work — owner split
 

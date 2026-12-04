@@ -231,11 +231,11 @@ def build() -> None:
     ]
     grid = [
         ("ci_actions.png", "GitHub Actions: lint + pytest + Docker build"),
-        ("containers.png", "docker compose ps - API, UI, Prometheus, Grafana"),
         ("api_docs.png", "FastAPI OpenAPI docs at /docs"),
         ("ui.png", "Streamlit policy console"),
         ("grafana.png", "Grafana service health and drift dashboard"),
         ("logs.png", "Structured JSON request logs from the API container"),
+        ("prometheus.png", "Prometheus target UP - API scraped every 15 s"),
     ]
     rows = []
     for i in range(0, len(grid), 2):
