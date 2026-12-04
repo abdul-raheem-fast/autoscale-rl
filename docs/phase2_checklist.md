@@ -42,7 +42,7 @@ curl -s <mlflow>/api/2.0/mlflow/experiments/search   # experiment "autoscale-rl"
 | Retraining trigger / pipeline hook | ✅ | `POST /retrain` → GitHub dispatch / webhook / local queue; `.github/workflows/retrain.yml` |
 | Architecture diagram | ✅ | `docs/architecture.png` / `.svg`; embedded in report |
 | 3–4 page PDF report | ✅ draft | `docs/Phase2_Report.pdf`; live links need updating after deployment |
-| Submission zip | ⏳ | `python scripts/package_phase2.py` (run after final screenshots + PDF) |
+| Submission zip | ✅ built | `23L-0588_23L-0727_23L-0757_Phase2.zip` (92 files, 1.63 MB); rebuild after final screenshots/PDF |
 
 ## 3. Verification performed on 2026-12-03
 
