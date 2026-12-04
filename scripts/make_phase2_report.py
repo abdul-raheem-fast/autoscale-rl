@@ -123,8 +123,8 @@ def build() -> None:
             ["GitHub repository", link_cell(GITHUB, "github.com/abdul-raheem-fast/autoscale-rl")],
             ["DagsHub (data + MLflow)", link_cell(DAGSHUB, "dagshub.com/abdul-raheem-fast/autoscale-rl")],
             ["MLflow tracking server", link_cell(MLFLOW, "dagshub.com/abdul-raheem-fast/autoscale-rl.mlflow")],
-            ["Live API (Render blueprint)", link_cell(LIVE_API, "autoscale-rl-api.onrender.com")],
-            ["Live UI (Render blueprint)", link_cell(LIVE_UI, "autoscale-rl-ui.onrender.com")],
+            ["Live API (Render)", link_cell(LIVE_API + "/health", "autoscale-rl-api.onrender.com/health")],
+            ["Live UI (Render)", link_cell(LIVE_UI, "autoscale-rl-ui.onrender.com")],
         ], colWidths=[5.2 * cm, 11.8 * cm], style=TableStyle([
             ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#e2e8f0")),
             ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
@@ -136,9 +136,12 @@ def build() -> None:
             ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
         ])),
         Spacer(1, 3),
-        p("Deployment note: the repository ships a Render blueprint (<font face='Courier'>render.yaml</font>) and a "
-          "documented deployment path. The links above are the target endpoints; the stack also runs "
-          "locally with a single <font face='Courier'>docker compose up --build</font>.", "Small"),
+        p("Deployment note: both services are live on Render, deployed from the "
+          "<font face='Courier'>render.yaml</font> blueprint. The API pulls "
+          "<font face='Courier'>AutoScaleRLPolicy</font> (Staging) from the DagsHub registry at startup and "
+          "reports <font face='Courier'>model_loaded: true</font>. Free-tier instances sleep when idle, so the "
+          "first request can take up to a minute. The stack also runs locally with a single "
+          "<font face='Courier'>docker compose up --build</font>.", "Small"),
         Spacer(1, 6),
         p("2. What Phase 2 adds", "H"),
         *bullets([
@@ -236,11 +239,15 @@ def build() -> None:
         ("grafana.png", "Grafana service health and drift dashboard"),
         ("logs.png", "Structured JSON request logs from the API container"),
         ("prometheus.png", "Prometheus target UP - API scraped every 15 s"),
+        ("containers.png", "docker compose: API, UI, Prometheus, Grafana up and healthy"),
+        ("live_render.png", "Live Render deployment: /health, /predict, UI"),
     ]
     rows = []
     for i in range(0, len(grid), 2):
-        left = shot(*grid[i])
-        right = shot(*grid[i + 1]) if i + 1 < len(grid) else [p("", "Cap")]
+        # 8 shots in a 2x4 grid: keep the original aspect ratio, just smaller.
+        size = {"width": 7.6 * cm, "height": 4.6 * cm}
+        left = shot(*grid[i], **size)
+        right = shot(*grid[i + 1], **size) if i + 1 < len(grid) else [p("", "Cap")]
         rows.append([left, right])
     for row in rows:
         story.append(Table([row], colWidths=[8.5 * cm, 8.5 * cm],
@@ -250,18 +257,16 @@ def build() -> None:
                                              ("TOPPADDING", (0, 0), (-1, -1), 2),
                                              ("BOTTOMPADDING", (0, 0), (-1, -1), 2)])))
         story.append(Spacer(1, 2))
+    story += [PageBreak()]
+
+    # ------------------------------------------------------------- page 4
     story += [
-        Spacer(1, 2),
         p("Reproduce locally", "H"),
         p("git clone " + GITHUB + "<br/>"
           "docker compose up --build<br/>"
           "API: http://localhost:8000/docs &nbsp; UI: http://localhost:8501 &nbsp; "
           "Prometheus: http://localhost:9090 &nbsp; Grafana: http://localhost:3000", "Mono"),
-        PageBreak(),
-    ]
-
-    # ------------------------------------------------------------- page 4
-    story += [
+        Spacer(1, 4),
         p("7. Monitoring, drift and retraining", "H"),
         p("Every request increments a Prometheus counter labelled by method/path/status and records a "
           "latency histogram; predictions are counted per action, and the last Q-spread is exported as a "
@@ -299,8 +304,8 @@ def build() -> None:
             "is intentionally manual until an evaluation gate is added.",
             "The UI is a demonstration console, not a multi-tenant control plane; authentication and rate "
             "limiting belong at the ingress layer.",
-            "Cloud deployment is provided as a reproducible Render blueprint plus instructions, so any team "
-            "member can deploy without changing code.",
+            "The Render deployment runs on the free tier: instances sleep when idle (cold start up to about "
+            "a minute) and have limited CPU, which is fine for a demo but not for production traffic.",
         ]),
         Spacer(1, 6),
         p("10. Conclusion", "H"),
