@@ -91,7 +91,7 @@ def render(name: str, title: str = TITLE) -> Path | None:
 
 
 def main() -> None:
-    for name in ("tests", "containers", "logs", "api_smoke", "ci_local", "git"):
+    for name in ("tests", "containers", "live_render", "logs", "api_smoke", "ci_local", "git"):
         render(name)
 
 
