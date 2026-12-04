@@ -28,13 +28,16 @@ EXCLUDE_NAMES = {
 
 def keep(path: Path) -> bool:
     rel = path.relative_to(ROOT)
-    # Keep .dvc/config (DVC remote definition) but never the local cache.
+    # Keep .dvc/config (DVC remote definition) but never the local cache or
+    # config.local, which holds each member's DagsHub credentials.
     if ".dvc" in rel.parts:
+        if path.name == "config.local":
+            return False
         return not any(part in {"cache", "tmp"} for part in rel.parts)
     # Keep the tracked placeholder so a clean extract still passes `docker build`.
     if rel.as_posix() == "models/.gitkeep":
         return True
-    if any(part in EXCLUDE_DIRS for part in rel.parts[:-1]):
+    if any(part in EXCLUDE_DIRS or part.endswith(".egg-info") for part in rel.parts[:-1]):
         return False
     if path.name in EXCLUDE_NAMES:
         return False
