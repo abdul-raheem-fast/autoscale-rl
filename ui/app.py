@@ -23,6 +23,10 @@ ACTION_PRESENTATION = {
     1: ("hold", "⏸", "Hold"),
     2: ("scale_up", "↑", "Scale up"),
 }
+STATUS_LABELS = {"ok": "Healthy", "degraded": "Degraded"}
+REQUEST_TIMEOUT = 5.0
+PREDICT_TIMEOUT = 10.0
+HISTORY_LIMIT = 10
 
 
 def normalize_api(url: str) -> str:
@@ -30,6 +34,33 @@ def normalize_api(url: str) -> str:
     if not url.startswith(("http://", "https://")):
         url = "https://" + url
     return url
+
+
+def api_get(api_url: str, path: str, *, timeout: float = REQUEST_TIMEOUT) -> httpx.Response:
+    """GET an API path and raise on non-2xx responses."""
+    response = httpx.get(f"{api_url}{path}", timeout=timeout)
+    response.raise_for_status()
+    return response
+
+
+def fetch_health(api_url: str) -> dict:
+    """Return the parsed /health payload."""
+    return api_get(api_url, "/health").json()
+
+
+def status_label(status: str | None, default: str = "Unknown") -> str:
+    return STATUS_LABELS.get(status, default)
+
+
+def q_value_frame(q_values: list[float]) -> pd.DataFrame:
+    """Bar-chart frame: each action's score relative to the worst action."""
+    floor = min(q_values)
+    return pd.DataFrame(
+        {
+            "Action": [label for _, _, label in ACTION_PRESENTATION.values()],
+            "Relative Q score": [value - floor for value in q_values],
+        }
+    ).set_index("Action")
 
 
 def format_uptime(seconds: float) -> str:
@@ -53,15 +84,12 @@ with st.sidebar:
     api_url = normalize_api(st.text_input("API URL", value=DEFAULT_API))
     if st.button("Check health", use_container_width=True):
         try:
-            r = httpx.get(f"{api_url}/health", timeout=5)
-            r.raise_for_status()
-            st.session_state["health"] = r.json()
+            st.session_state["health"] = fetch_health(api_url)
         except Exception as exc:  # noqa: BLE001 - surface in the UI
             st.session_state["health"] = {"status": "unreachable", "error": str(exc)}
     health = st.session_state.get("health")
     if health:
-        status = {"ok": "Healthy", "degraded": "Degraded"}.get(
-            health.get("status"), "Unreachable")
+        status = status_label(health.get("status"), "Unreachable")
         model_info = health.get("model") or {}
         st.metric("API", status)
         st.caption("Policy model: " + ("loaded" if health.get("model_loaded") else "not loaded"))
@@ -103,7 +131,8 @@ with tab_predict:
                 "minute_of_day": int(minute),
             }
             try:
-                response = httpx.post(f"{api_url}/predict", json=payload, timeout=10)
+                response = httpx.post(f"{api_url}/predict", json=payload,
+                                      timeout=PREDICT_TIMEOUT)
                 if response.status_code != 200:
                     st.error(f"API {response.status_code}: {response.text}")
                 else:
@@ -121,23 +150,18 @@ with tab_predict:
                         "Selected Q-value": q_values[action_index],
                         "Inference (ms)": result["inference_latency_ms"],
                     })
-                    del st.session_state["history"][10:]
+                    del st.session_state["history"][HISTORY_LIMIT:]
 
                     st.markdown(f"### {icon} {action_label}")
                     st.caption(f"Inference: {result['inference_latency_ms']:.2f} ms · "
                                f"model: {result['model']['source']}")
-                    lowest_q = min(q_values)
-                    q_df = pd.DataFrame({
-                        "Action": [presentation[2] for presentation in ACTION_PRESENTATION.values()],
-                        "Relative Q score": [value - lowest_q for value in q_values],
-                    }).set_index("Action")
                     st.caption(
                         "Q-values are learned reward scores, not probabilities. They can be "
                         "negative; higher is preferred. Bars show each action's score above "
                         "the lowest-scoring action."
                     )
                     st.bar_chart(
-                        q_df,
+                        q_value_frame(q_values),
                         y_label="Q-value advantage vs. lowest action",
                         height=260,
                     )
@@ -171,11 +195,8 @@ with tab_monitor:
     with col1:
         st.subheader("Service health")
         try:
-            r = httpx.get(f"{api_url}/health", timeout=5)
-            r.raise_for_status()
-            health = r.json()
-            health_status = {"ok": "Healthy", "degraded": "Degraded"}.get(
-                health.get("status"), "Unknown")
+            health = fetch_health(api_url)
+            health_status = status_label(health.get("status"))
             model_loaded = bool(health.get("model_loaded"))
             uptime = format_uptime(health.get("uptime_seconds", 0))
 
@@ -205,8 +226,7 @@ with tab_monitor:
     with col2:
         st.subheader("Drift (PSI / KS)")
         try:
-            r = httpx.get(f"{api_url}/drift", timeout=5)
-            drift = r.json()
+            drift = api_get(api_url, "/drift").json()
             if drift.get("status") == "insufficient_data":
                 st.warning(f"Collecting data: {drift.get('window')} / "
                            f"{drift.get('min_samples')} decisions in window.")
@@ -229,7 +249,7 @@ with tab_monitor:
     st.divider()
     st.subheader("Prometheus metrics (raw)")
     try:
-        text = httpx.get(f"{api_url}/metrics", timeout=5).text
+        text = api_get(api_url, "/metrics").text
         interesting = [line for line in text.splitlines()
                        if line.startswith(("autoscale_", "# HELP autoscale_"))]
         st.code("\n".join(interesting[:80]), language="text")
