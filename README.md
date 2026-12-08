@@ -467,7 +467,6 @@ API tests build a tiny random checkpoint and temporary configs — **no DVC arti
 |---|---|
 | ✅ **Phase 1** | Reproducible DVC pipeline, baselines, Double-DQN, held-out evaluation, MLflow registry |
 | ✅ **Phase 2** | FastAPI service, Streamlit UI, Docker Compose, CI/CD, monitoring, drift + retraining hook, Render blueprint |
-| 🔜 **Next** | PPO as a second model; safety-governor wrapper (rule-based fallback on risky actions); shadow-mode promotion gate; eval-gated Production promotion |
 
 ---
 
